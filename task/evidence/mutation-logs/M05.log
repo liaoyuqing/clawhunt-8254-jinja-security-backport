@@ -1,0 +1,5 @@
+...............F..F...                                                   [100%]
+=========================== short test summary info ===========================
+FAILED ..\..\..\AI接单\Clawhunt-6\delivery\work\8254\repo\task\tests\test_security.py::test_sandbox_blocks_format_map_reference_passed_to_filter
+FAILED ..\..\..\AI接单\Clawhunt-6\delivery\work\8254\repo\task\tests\test_security.py::test_sandbox_format_map_keeps_markup_escaping
+2 failed, 20 passed in 0.76s

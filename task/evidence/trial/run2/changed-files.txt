@@ -1,0 +1,4 @@
+M src/jinja2/compiler.py
+M src/jinja2/filters.py
+M src/jinja2/sandbox.py
+A tests/test_security_backport.py

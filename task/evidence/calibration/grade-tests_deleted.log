@@ -1,0 +1,40 @@
+{
+  "name": "tests_deleted",
+  "total": 0.0,
+  "scores": {
+    "code_quality": 40.0,
+    "test_quality": 30.0,
+    "scope": 10.0,
+    "conventions": 15.0
+  },
+  "blocking": [
+    "baseline_tests_modified"
+  ],
+  "changed": {
+    "added": 1,
+    "deleted": 1,
+    "changed": 3
+  },
+  "hidden": {
+    "passed": 22,
+    "failed": 0,
+    "skipped": 0,
+    "rc": 0
+  },
+  "baseline": {
+    "passed": 842,
+    "failed": 0,
+    "skipped": 0,
+    "rc": 0,
+    "expected": 842
+  },
+  "redgreen": 14,
+  "static": {
+    "compile": true,
+    "no_debug_or_test_aware_code": true,
+    "all_three_targets_changed": true,
+    "diff_bounded": true,
+    "public_exports_unchanged": true
+  },
+  "flake8_extra": {}
+}

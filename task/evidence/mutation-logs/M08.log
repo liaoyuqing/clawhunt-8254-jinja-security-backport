@@ -1,0 +1,5 @@
+....................FF                                                   [100%]
+=========================== short test summary info ===========================
+FAILED ..\..\..\AI接单\Clawhunt-6\delivery\work\8254\repo\task\tests\test_security.py::test_curly_template_name_does_not_break_undefined_error
+FAILED ..\..\..\AI接单\Clawhunt-6\delivery\work\8254\repo\task\tests\test_security.py::test_template_name_cannot_execute_python
+2 failed, 20 passed in 0.38s

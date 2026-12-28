@@ -1,0 +1,439 @@
+--- a/src/jinja2/filters.py
++++ b/src/jinja2/filters.py
+@@ -5,6 +5,7 @@
+ import typing
+ import typing as t
+ from collections import abc
++from inspect import getattr_static
+ from itertools import chain
+ from itertools import groupby
+ 
+@@ -248,13 +249,25 @@
+     yield from value.items()
+ 
+ 
++# Check for characters that would move the parser state from key to value.
++# https://html.spec.whatwg.org/#attribute-name-state
++_attr_key_re = re.compile(r"[\s/>=]", flags=re.ASCII)
++
++
+ @pass_eval_context
+ def do_xmlattr(
+     eval_ctx: "EvalContext", d: t.Mapping[str, t.Any], autospace: bool = True
+ ) -> str:
+     """Create an SGML/XML attribute string based on the items in a dict.
+-    All values that are neither `none` nor `undefined` are automatically
+-    escaped:
++
++    **Values** that are neither ``none`` nor ``undefined`` are automatically
++    escaped, safely allowing untrusted user input.
++
++    User input should not be used as **keys** to this filter. If any key
++    contains a space, ``/`` solidus, ``>`` greater-than sign, or ``=`` equals
++    sign, this fails with a ``ValueError``. Regardless of this, user input
++    should never be used as keys to this filter, or must be separately validated
++    first.
+ 
+     .. sourcecode:: html+jinja
+ 
+@@ -273,12 +286,26 @@
+ 
+     As you can see it automatically prepends a space in front of the item
+     if the filter returned something unless the second parameter is false.
+-    """
+-    rv = " ".join(
+-        f'{escape(key)}="{escape(value)}"'
+-        for key, value in d.items()
+-        if value is not None and not isinstance(value, Undefined)
+-    )
++
++    .. versionchanged:: 3.1.4
++        Keys with ``/`` solidus, ``>`` greater-than sign, or ``=`` equals sign
++        are not allowed.
++
++    .. versionchanged:: 3.1.3
++        Keys with spaces are not allowed.
++    """
++    items = []
++
++    for key, value in d.items():
++        if value is None or isinstance(value, Undefined):
++            continue
++
++        if _attr_key_re.search(key) is not None:
++            raise ValueError(f"Invalid character in attribute name: {key!r}")
++
++        items.append(f'{escape(key)}="{escape(value)}"')
++
++    rv = " ".join(items)
+ 
+     if autospace and rv:
+         rv = " " + rv
+@@ -1373,31 +1400,25 @@
+ def do_attr(
+     environment: "Environment", obj: t.Any, name: str
+ ) -> t.Union[Undefined, t.Any]:
+-    """Get an attribute of an object.  ``foo|attr("bar")`` works like
+-    ``foo.bar`` just that always an attribute is returned and items are not
+-    looked up.
++    """Get an attribute of an object. ``foo|attr("bar")`` works like
++    ``foo.bar``, but returns undefined instead of falling back to ``foo["bar"]``
++    if the attribute doesn't exist.
+ 
+     See :ref:`Notes on subscriptions <notes-on-subscriptions>` for more details.
+     """
++    # Environment.getattr will fall back to obj[name] if obj.name doesn't exist.
++    # But we want to call env.getattr to get behavior such as sandboxing.
++    # Determine if the attr exists first, so we know the fallback won't trigger.
+     try:
+-        name = str(name)
+-    except UnicodeError:
+-        pass
+-    else:
+-        try:
+-            value = getattr(obj, name)
+-        except AttributeError:
+-            pass
+-        else:
+-            if environment.sandboxed:
+-                environment = t.cast("SandboxedEnvironment", environment)
+-
+-                if not environment.is_safe_attribute(obj, name, value):
+-                    return environment.unsafe_undefined(obj, name)
+-
+-            return value
+-
+-    return environment.undefined(obj=obj, name=name)
++        # This avoids executing properties/descriptors, but misses __getattr__
++        # and __getattribute__ dynamic attrs.
++        getattr_static(obj, name)
++    except AttributeError:
++        # This finds dynamic attrs, and we know it's not a descriptor at this point.
++        if not hasattr(obj, name):
++            return environment.undefined(obj=obj, name=name)
++
++    return environment.getattr(obj, name)
+ 
+ 
+ @typing.overload
+--- a/src/jinja2/sandbox.py
++++ b/src/jinja2/sandbox.py
+@@ -7,6 +7,7 @@
+ from _string import formatter_field_name_split  # type: ignore
+ from collections import abc
+ from collections import deque
++from functools import update_wrapper
+ from string import Formatter
+ 
+ from markupsafe import EscapeFormatter
+@@ -59,7 +60,9 @@
+     ),
+     (
+         abc.MutableSequence,
+-        frozenset(["append", "reverse", "insert", "sort", "extend", "remove"]),
++        frozenset(
++            ["append", "clear", "pop", "reverse", "insert", "sort", "extend", "remove"]
++        ),
+     ),
+     (
+         deque,
+@@ -80,20 +83,6 @@
+ )
+ 
+ 
+-def inspect_format_method(callable: t.Callable) -> t.Optional[str]:
+-    if not isinstance(
+-        callable, (types.MethodType, types.BuiltinMethodType)
+-    ) or callable.__name__ not in ("format", "format_map"):
+-        return None
+-
+-    obj = callable.__self__
+-
+-    if isinstance(obj, str):
+-        return obj
+-
+-    return None
+-
+-
+ def safe_range(*args: int) -> range:
+     """A range that can't generate ranges with a length of more than
+     MAX_RANGE items.
+@@ -313,6 +302,9 @@
+                     except AttributeError:
+                         pass
+                     else:
++                        fmt = self.wrap_str_format(value)
++                        if fmt is not None:
++                            return fmt
+                         if self.is_safe_attribute(obj, argument, value):
+                             return value
+                         return self.unsafe_undefined(obj, argument)
+@@ -330,6 +322,9 @@
+             except (TypeError, LookupError):
+                 pass
+         else:
++            fmt = self.wrap_str_format(value)
++            if fmt is not None:
++                return fmt
+             if self.is_safe_attribute(obj, attribute, value):
+                 return value
+             return self.unsafe_undefined(obj, attribute)
+@@ -345,34 +340,49 @@
+             exc=SecurityError,
+         )
+ 
+-    def format_string(
+-        self,
+-        s: str,
+-        args: t.Tuple[t.Any, ...],
+-        kwargs: t.Dict[str, t.Any],
+-        format_func: t.Optional[t.Callable] = None,
+-    ) -> str:
+-        """If a format call is detected, then this is routed through this
+-        method so that our safety sandbox can be used for it.
+-        """
++    def wrap_str_format(self, value: t.Any) -> t.Optional[t.Callable[..., str]]:
++        """If the given value is a ``str.format`` or ``str.format_map`` method,
++        return a new function than handles sandboxing. This is done at access
++        rather than in :meth:`call`, so that calls made without ``call`` are
++        also sandboxed.
++        """
++        if not isinstance(
++            value, (types.MethodType, types.BuiltinMethodType)
++        ) or value.__name__ not in ("format", "format_map"):
++            return None
++
++        f_self: t.Any = value.__self__
++
++        if not isinstance(f_self, str):
++            return None
++
++        str_type: t.Type[str] = type(f_self)
++        is_format_map = value.__name__ == "format_map"
+         formatter: SandboxedFormatter
+-        if isinstance(s, Markup):
+-            formatter = SandboxedEscapeFormatter(self, escape=s.escape)
++
++        if isinstance(f_self, Markup):
++            formatter = SandboxedEscapeFormatter(self, escape=f_self.escape)
+         else:
+             formatter = SandboxedFormatter(self)
+ 
+-        if format_func is not None and format_func.__name__ == "format_map":
+-            if len(args) != 1 or kwargs:
+-                raise TypeError(
+-                    "format_map() takes exactly one argument"
+-                    f" {len(args) + (kwargs is not None)} given"
+-                )
+-
+-            kwargs = args[0]
+-            args = ()
+-
+-        rv = formatter.vformat(s, args, kwargs)
+-        return type(s)(rv)
++        vformat = formatter.vformat
++
++        def wrapper(*args: t.Any, **kwargs: t.Any) -> str:
++            if is_format_map:
++                if kwargs:
++                    raise TypeError("format_map() takes no keyword arguments")
++
++                if len(args) != 1:
++                    raise TypeError(
++                        f"format_map() takes exactly one argument ({len(args)} given)"
++                    )
++
++                kwargs = args[0]
++                args = ()
++
++            return str_type(vformat(f_self, args, kwargs))
++
++        return update_wrapper(wrapper, value)
+ 
+     def call(
+         __self,  # noqa: B902
+@@ -382,9 +392,6 @@
+         **kwargs: t.Any,
+     ) -> t.Any:
+         """Call an object from sandboxed code."""
+-        fmt = inspect_format_method(__obj)
+-        if fmt is not None:
+-            return __self.format_string(fmt, args, kwargs, __obj)
+ 
+         # the double prefixes are to avoid double keyword argument
+         # errors when proxying the call.
+--- a/src/jinja2/compiler.py
++++ b/src/jinja2/compiler.py
+@@ -1122,9 +1122,14 @@
+             )
+             self.writeline(f"if {frame.symbols.ref(alias)} is missing:")
+             self.indent()
++            # The position will contain the template name, and will be formatted
++            # into a string that will be compiled into an f-string. Curly braces
++            # in the name must be replaced with escapes so that they will not be
++            # executed as part of the f-string.
++            position = self.position(node).replace("{", "{{").replace("}", "}}")
+             message = (
+                 "the template {included_template.__name__!r}"
+-                f" (imported on {self.position(node)})"
++                f" (imported on {position})"
+                 f" does not export the requested name {name!r}"
+             )
+             self.writeline(
+--- a/tests/test_security_regressions.py
++++ b/tests/test_security_regressions.py
+@@ -0,0 +1,154 @@
++"""Hidden acceptance tests for the Jinja security backport task.
++
++Run with the candidate's ``src`` on PYTHONPATH (see tests/test.sh).
++"""
++
++from __future__ import annotations
++
++import pytest
++
++from jinja2 import DictLoader
++from jinja2 import Environment
++from jinja2 import UndefinedError
++from jinja2.exceptions import SecurityError
++from jinja2.sandbox import ImmutableSandboxedEnvironment
++from jinja2.sandbox import SandboxedEnvironment
++
++
++@pytest.mark.parametrize("sep", ["\t", "\n", "\f", "\r", "\v", " ", "/", ">", "="])
++def test_xmlattr_rejects_parser_state_changing_key(sep: str) -> None:
++    env = Environment(autoescape=True)
++    t = env.from_string("{{ {key: 'value'}|xmlattr }}")
++    with pytest.raises(ValueError):
++        t.render(key=f"data-x{sep}onclick=alert(1)")
++
++
++def test_xmlattr_keeps_escaping_values_and_skips_empty_values() -> None:
++    env = Environment(autoescape=True)
++    t = env.from_string(
++        "{{ {'class': 'my_list', 'data-x': 'a\"b<c', "
++        "'empty': none, 'u': null}|xmlattr }}"
++    )
++    out = t.render()
++    assert out == ' class="my_list" data-x="a&#34;b&lt;c"'
++
++
++def test_xmlattr_accepts_namespaced_attributes() -> None:
++    env = Environment(autoescape=True)
++    out = env.from_string(
++        "{{ {'xlink:href': '/x', 'aria-label': 'a b'}|xmlattr }}"
++    ).render()
++    assert out == ' xlink:href="/x" aria-label="a b"'
++
++
++def test_immutable_sandbox_blocks_sequence_clear_and_pop() -> None:
++    env = ImmutableSandboxedEnvironment()
++    with pytest.raises(SecurityError):
++        env.from_string("{{ [].clear() }}").render()
++    with pytest.raises(SecurityError):
++        env.from_string("{{ [1].pop() }}").render()
++
++
++def test_immutable_sandbox_still_blocks_existing_mutations() -> None:
++    env = ImmutableSandboxedEnvironment()
++    for source in ("{{ [].append(23) }}", "{{ {1: 2}.clear() }}"):
++        with pytest.raises(SecurityError):
++            env.from_string(source).render()
++
++
++def test_sandbox_blocks_format_reference_passed_to_filter() -> None:
++    def run(value, arg):
++        return value.run(arg)
++
++    env = SandboxedEnvironment()
++    env.filters["run"] = run
++    t = env.from_string(
++        '{% set ns = namespace(run="{0.__call__.__builtins__[__import__]}".format) %}'
++        "{{ ns | run(not_here) }}"
++    )
++    with pytest.raises(SecurityError):
++        t.render()
++
++
++def test_sandbox_blocks_format_reference_obtained_by_subscript() -> None:
++    env = SandboxedEnvironment()
++    t = env.from_string(
++        '{{ "{0.__call__.__builtins__[__import__]}"["format"](not_here) }}'
++    )
++    with pytest.raises(SecurityError):
++        t.render()
++
++
++def test_sandbox_blocks_format_map_reference_passed_to_filter() -> None:
++    def run(value, arg):
++        return value.run(arg)
++
++    env = SandboxedEnvironment()
++    env.filters["run"] = run
++    t = env.from_string(
++        '{% set ns = namespace(run="{x.__class__.__mro__}".format_map) %}'
++        "{{ ns | run({'x': 1}) }}"
++    )
++    with pytest.raises(SecurityError):
++        t.render()
++
++
++def test_sandbox_attr_filter_wraps_str_format() -> None:
++    env = SandboxedEnvironment()
++    t = env.from_string(
++        '{{ "{0.__call__.__builtins__[__import__]}"|attr("format")(not_here) }}'
++    )
++    with pytest.raises(SecurityError):
++        t.render()
++
++
++def test_sandbox_still_formats_plain_strings() -> None:
++    env = SandboxedEnvironment()
++    assert env.from_string('{{ "{0} {name}".format(1, name="x") }}').render() == "1 x"
++    assert env.from_string('{{ "a{b}c".format(b=2) }}').render() == "a2c"
++
++
++def test_sandbox_format_map_keeps_markup_escaping() -> None:
++    env = SandboxedEnvironment(autoescape=True)
++    t = env.from_string(
++        '{{ ("a{x.foo}b{y}"|safe).format_map({"x":{"foo":42},"y":"<foo>"}) }}'
++    )
++    assert t.render() == "a42b&lt;foo&gt;"
++
++
++def test_sandbox_attr_filter_still_reads_safe_attributes() -> None:
++    class Thing:
++        value = "ok"
++
++    env = SandboxedEnvironment()
++    assert env.from_string('{{ thing|attr("value") }}').render(thing=Thing()) == "ok"
++
++
++def test_curly_template_name_does_not_break_undefined_error() -> None:
++    env = Environment(
++        loader=DictLoader(
++            {
++                "{bad}": "{% from 'macro' import m %}{{ m() }}",
++                "macro": "",
++            }
++        )
++    )
++    with pytest.raises(UndefinedError):
++        env.get_template("{bad}").render()
++
++
++def test_template_name_cannot_execute_python(capsys) -> None:
++    marker = "jinja_filename_poc_9f3c"
++    name = "{__import__('builtins').print('" + marker + "')}"
++    env = Environment(
++        loader=DictLoader(
++            {
++                name: "{% from 'macro' import m %}{{ m() }}",
++                "macro": "",
++            }
++        )
++    )
++    with pytest.raises(UndefinedError):
++        env.get_template(name).render()
++    captured = capsys.readouterr()
++    assert marker not in captured.out + captured.err

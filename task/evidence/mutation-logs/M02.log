@@ -1,0 +1,12 @@
+FFFFFFFFF.............                                                   [100%]
+=========================== short test summary info ===========================
+FAILED ..\..\..\AI接单\Clawhunt-6\delivery\work\8254\repo\task\tests\test_security.py::test_xmlattr_rejects_parser_state_changing_key[\t]
+FAILED ..\..\..\AI接单\Clawhunt-6\delivery\work\8254\repo\task\tests\test_security.py::test_xmlattr_rejects_parser_state_changing_key[\n]
+FAILED ..\..\..\AI接单\Clawhunt-6\delivery\work\8254\repo\task\tests\test_security.py::test_xmlattr_rejects_parser_state_changing_key[\x0c]
+FAILED ..\..\..\AI接单\Clawhunt-6\delivery\work\8254\repo\task\tests\test_security.py::test_xmlattr_rejects_parser_state_changing_key[\r]
+FAILED ..\..\..\AI接单\Clawhunt-6\delivery\work\8254\repo\task\tests\test_security.py::test_xmlattr_rejects_parser_state_changing_key[\x0b]
+FAILED ..\..\..\AI接单\Clawhunt-6\delivery\work\8254\repo\task\tests\test_security.py::test_xmlattr_rejects_parser_state_changing_key[ ]
+FAILED ..\..\..\AI接单\Clawhunt-6\delivery\work\8254\repo\task\tests\test_security.py::test_xmlattr_rejects_parser_state_changing_key[\]
+FAILED ..\..\..\AI接单\Clawhunt-6\delivery\work\8254\repo\task\tests\test_security.py::test_xmlattr_rejects_parser_state_changing_key[>]
+FAILED ..\..\..\AI接单\Clawhunt-6\delivery\work\8254\repo\task\tests\test_security.py::test_xmlattr_rejects_parser_state_changing_key[=]
+9 failed, 13 passed in 0.38s

@@ -1,0 +1,27 @@
+task.toml parsed OK
+schema_version=1.4
+task.name=northwind/jinja-312-security-backport
+difficulty=hard
+network_mode=no-network
+verifier_timeout=600.0
+agent_timeout=3600.0
+
+required files:
+OK   task.toml
+OK   instruction.md
+OK   rubric.md
+OK   blocking.md
+OK   environment/Dockerfile
+OK   environment/app/src/jinja2/filters.py
+OK   environment/app/LICENSE.rst
+OK   solution/solve.sh
+OK   solution/reference.patch
+OK   tests/test.sh
+OK   tests/test_security.py
+OK   tools/grade.py
+OK   mutants/mutants.json
+
+app file count=116
+hidden test cases=22 (verified by pytest runs)
+mutants=10
+scenario samples=6

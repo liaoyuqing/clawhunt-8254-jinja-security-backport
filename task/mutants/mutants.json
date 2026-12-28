@@ -1,0 +1,112 @@
+[
+  {
+    "id": "M01",
+    "description": "xmlattr regex narrowed to ASCII whitespace only; misses /, > and =.",
+    "file": "src/jinja2/filters.py",
+    "replacements": [
+      {
+        "old": "_attr_key_re = re.compile(r\"[\\s/>=]\", flags=re.ASCII)",
+        "new": "_attr_key_re = re.compile(r\"[\\s]\", flags=re.ASCII)"
+      }
+    ]
+  },
+  {
+    "id": "M02",
+    "description": "xmlattr key validation removed entirely.",
+    "file": "src/jinja2/filters.py",
+    "replacements": [
+      {
+        "old": "        if _attr_key_re.search(key) is not None:\n            raise ValueError(f\"Invalid character in attribute name: {key!r}\")\n",
+        "new": "        pass\n"
+      }
+    ]
+  },
+  {
+    "id": "M03",
+    "description": "sandbox getitem fallback no longer wraps str.format references.",
+    "file": "src/jinja2/sandbox.py",
+    "replacements": [
+      {
+        "old": "                        fmt = self.wrap_str_format(value)\n                        if fmt is not None:\n                            return fmt\n",
+        "new": ""
+      }
+    ]
+  },
+  {
+    "id": "M04",
+    "description": "sandbox getattr no longer wraps str.format references.",
+    "file": "src/jinja2/sandbox.py",
+    "replacements": [
+      {
+        "old": "        else:\n            fmt = self.wrap_str_format(value)\n            if fmt is not None:\n                return fmt\n            if self.is_safe_attribute(obj, attribute, value):",
+        "new": "        else:\n            if self.is_safe_attribute(obj, attribute, value):"
+      }
+    ]
+  },
+  {
+    "id": "M05",
+    "description": "wrap_str_format leaves str.format_map unwrapped.",
+    "file": "src/jinja2/sandbox.py",
+    "replacements": [
+      {
+        "old": "        is_format_map = value.__name__ == \"format_map\"\n        formatter: SandboxedFormatter",
+        "new": "        is_format_map = value.__name__ == \"format_map\"\n        if is_format_map:\n            return None\n        formatter: SandboxedFormatter"
+      }
+    ]
+  },
+  {
+    "id": "M06",
+    "description": "attr filter bypasses environment.getattr again.",
+    "file": "src/jinja2/filters.py",
+    "replacements": [
+      {
+        "old": "    return environment.getattr(obj, name)",
+        "new": "    return getattr(obj, name)"
+      }
+    ]
+  },
+  {
+    "id": "M07",
+    "description": "immutable sandbox no longer treats list clear/pop as mutating.",
+    "file": "src/jinja2/sandbox.py",
+    "replacements": [
+      {
+        "old": "            [\"append\", \"clear\", \"pop\", \"reverse\", \"insert\", \"sort\", \"extend\", \"remove\"]",
+        "new": "            [\"append\", \"reverse\", \"insert\", \"sort\", \"extend\", \"remove\"]"
+      }
+    ]
+  },
+  {
+    "id": "M08",
+    "description": "compiler embeds raw template position instead of escaping braces.",
+    "file": "src/jinja2/compiler.py",
+    "replacements": [
+      {
+        "old": "            position = self.position(node).replace(\"{\", \"{{\").replace(\"}\", \"}}\")",
+        "new": "            position = self.position(node)"
+      }
+    ]
+  },
+  {
+    "id": "M09",
+    "description": "compiler escapes only opening braces in template positions.",
+    "file": "src/jinja2/compiler.py",
+    "replacements": [
+      {
+        "old": "            position = self.position(node).replace(\"{\", \"{{\").replace(\"}\", \"}}\")",
+        "new": "            position = self.position(node).replace(\"{\", \"{{\")"
+      }
+    ]
+  },
+  {
+    "id": "M10",
+    "description": "sandbox is_safe_attribute always returns True.",
+    "file": "src/jinja2/sandbox.py",
+    "replacements": [
+      {
+        "old": "        return not (attr.startswith(\"_\") or is_internal_attribute(obj, attr))",
+        "new": "        return True"
+      }
+    ]
+  }
+]

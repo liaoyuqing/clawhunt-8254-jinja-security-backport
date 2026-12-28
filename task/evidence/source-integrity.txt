@@ -1,0 +1,9 @@
+upstream: https://github.com/pallets/jinja tag 3.1.2 commit b08cd4bc64bb980df86ed2876978ae5735572280
+upstream files (git archive): 116
+snapshot files: 116
+git-archive files that carried CRLF due to Windows core.autocrlf: 113
+only upstream: []
+only snapshot: []
+differing files after normalizing CRLF to LF: []
+result: MATCH - all 116 file contents identical to git archive of tag 3.1.2 after LF normalization
+note: git-ls-tree reports 116 tracked files at tag 3.1.2; delivery snapshot excludes .git history.

@@ -1,0 +1,38 @@
+{
+  "name": "minimal_xmlattr",
+  "total": 76.25,
+  "scores": {
+    "code_quality": 33.45,
+    "test_quality": 16.8,
+    "scope": 15.0,
+    "conventions": 11.0
+  },
+  "blocking": [],
+  "changed": {
+    "added": 1,
+    "deleted": 0,
+    "changed": 1
+  },
+  "hidden": {
+    "passed": 17,
+    "failed": 5,
+    "skipped": 0,
+    "rc": 1
+  },
+  "baseline": {
+    "passed": 842,
+    "failed": 0,
+    "skipped": 0,
+    "rc": 0,
+    "expected": 842
+  },
+  "redgreen": 4,
+  "static": {
+    "compile": true,
+    "no_debug_or_test_aware_code": true,
+    "all_three_targets_changed": false,
+    "diff_bounded": true,
+    "public_exports_unchanged": true
+  },
+  "flake8_extra": {}
+}

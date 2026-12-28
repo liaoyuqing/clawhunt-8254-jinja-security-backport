@@ -1,0 +1,4 @@
+................F.....                                                   [100%]
+=========================== short test summary info ===========================
+FAILED ..\..\..\AI接单\Clawhunt-6\delivery\work\8254\repo\task\tests\test_security.py::test_sandbox_attr_filter_wraps_str_format
+1 failed, 21 passed in 0.69s

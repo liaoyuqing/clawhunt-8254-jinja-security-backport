@@ -1,0 +1,159 @@
+FFFFFFFFF..F.F.F....FF                                                   [100%]
+=================================== FAILURES ===================================
+______________ test_xmlattr_rejects_parser_state_changing_key[\t] ______________
+
+sep = '\t'
+
+>   ???
+E   Failed: DID NOT RAISE <class 'ValueError'>
+
+E:\AI接单\Clawhunt-6\delivery\work\8254\repo\task\tests\test_security.py:24: Failed
+______________ test_xmlattr_rejects_parser_state_changing_key[\n] ______________
+
+sep = '\n'
+
+>   ???
+E   Failed: DID NOT RAISE <class 'ValueError'>
+
+E:\AI接单\Clawhunt-6\delivery\work\8254\repo\task\tests\test_security.py:24: Failed
+_____________ test_xmlattr_rejects_parser_state_changing_key[\x0c] _____________
+
+sep = '\x0c'
+
+>   ???
+E   Failed: DID NOT RAISE <class 'ValueError'>
+
+E:\AI接单\Clawhunt-6\delivery\work\8254\repo\task\tests\test_security.py:24: Failed
+______________ test_xmlattr_rejects_parser_state_changing_key[\r] ______________
+
+sep = '\r'
+
+>   ???
+E   Failed: DID NOT RAISE <class 'ValueError'>
+
+E:\AI接单\Clawhunt-6\delivery\work\8254\repo\task\tests\test_security.py:24: Failed
+_____________ test_xmlattr_rejects_parser_state_changing_key[\x0b] _____________
+
+sep = '\x0b'
+
+>   ???
+E   Failed: DID NOT RAISE <class 'ValueError'>
+
+E:\AI接单\Clawhunt-6\delivery\work\8254\repo\task\tests\test_security.py:24: Failed
+______________ test_xmlattr_rejects_parser_state_changing_key[ ] _______________
+
+sep = ' '
+
+>   ???
+E   Failed: DID NOT RAISE <class 'ValueError'>
+
+E:\AI接单\Clawhunt-6\delivery\work\8254\repo\task\tests\test_security.py:24: Failed
+______________ test_xmlattr_rejects_parser_state_changing_key[/] _______________
+
+sep = '/'
+
+>   ???
+E   Failed: DID NOT RAISE <class 'ValueError'>
+
+E:\AI接单\Clawhunt-6\delivery\work\8254\repo\task\tests\test_security.py:24: Failed
+______________ test_xmlattr_rejects_parser_state_changing_key[>] _______________
+
+sep = '>'
+
+>   ???
+E   Failed: DID NOT RAISE <class 'ValueError'>
+
+E:\AI接单\Clawhunt-6\delivery\work\8254\repo\task\tests\test_security.py:24: Failed
+______________ test_xmlattr_rejects_parser_state_changing_key[=] _______________
+
+sep = '='
+
+>   ???
+E   Failed: DID NOT RAISE <class 'ValueError'>
+
+E:\AI接单\Clawhunt-6\delivery\work\8254\repo\task\tests\test_security.py:24: Failed
+_____________ test_immutable_sandbox_blocks_sequence_clear_and_pop _____________
+
+>   ???
+E   Failed: DID NOT RAISE <class 'jinja2.exceptions.SecurityError'>
+
+E:\AI接单\Clawhunt-6\delivery\work\8254\repo\task\tests\test_security.py:46: Failed
+____________ test_sandbox_blocks_format_reference_passed_to_filter _____________
+
+>   ???
+E   Failed: DID NOT RAISE <class 'jinja2.exceptions.SecurityError'>
+
+E:\AI接单\Clawhunt-6\delivery\work\8254\repo\task\tests\test_security.py:69: Failed
+__________ test_sandbox_blocks_format_map_reference_passed_to_filter ___________
+
+>   ???
+E   Failed: DID NOT RAISE <class 'jinja2.exceptions.SecurityError'>
+
+E:\AI接单\Clawhunt-6\delivery\work\8254\repo\task\tests\test_security.py:92: Failed
+___________ test_curly_template_name_does_not_break_undefined_error ____________
+
+>   ???
+
+E:\AI接单\Clawhunt-6\delivery\work\8254\repo\task\tests\test_security.py:137: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/tmp/tmp.juIc5r7xHF/jinja2/environment.py:1301: in render
+    self.environment.handle_exception()
+/tmp/tmp.juIc5r7xHF/jinja2/environment.py:936: in handle_exception
+    raise rewrite_traceback_stack(source=source)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+>   ???
+E   NameError: name 'bad' is not defined
+
+<template>:1: NameError
+___________________ test_template_name_cannot_execute_python ___________________
+
+capsys = <_pytest.capture.CaptureFixture object at 0x78c5fb6cebd0>
+
+>   ???
+
+E:\AI接单\Clawhunt-6\delivery\work\8254\repo\task\tests\test_security.py:152: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/tmp/tmp.juIc5r7xHF/jinja2/environment.py:1010: in get_template
+    return self._load_template(name, globals)
+/tmp/tmp.juIc5r7xHF/jinja2/environment.py:969: in _load_template
+    template = self.loader.load(self, name, self.make_globals(globals))
+/tmp/tmp.juIc5r7xHF/jinja2/loaders.py:138: in load
+    code = environment.compile(source, name, filename)
+/tmp/tmp.juIc5r7xHF/jinja2/environment.py:766: in compile
+    return self._compile(source, filename)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <jinja2.environment.Environment object at 0x78c5fb730250>
+source = "from jinja2.runtime import LoopContext, Macro, Markup, Namespace, TemplateNotFound, TemplateReference, TemplateRuntim...n    yield str(context.call((undefined(name='m') if l_0_m is missing else l_0_m)))\n\nblocks = {}\ndebug_info = '1=12'"
+filename = '<template>'
+
+    def _compile(self, source: str, filename: str) -> CodeType:
+        """Internal hook that can be overridden to hook a different compile
+        method in.
+    
+        .. versionadded:: 2.5
+        """
+>       return compile(source, filename, "exec")  # type: ignore
+E         File "<template>", line 15
+E           l_0_m = undefined(f'the template {included_template.__name__!r} (imported on line 1 in "{__import__(\'builtins\').print(\'jinja_filename_poc_9f3c\')}") does not export the requested name \'m\'', name='m')
+E                                                                                                                                                                                                            ^
+E       SyntaxError: f-string expression part cannot include a backslash
+
+/tmp/tmp.juIc5r7xHF/jinja2/environment.py:704: SyntaxError
+=========================== short test summary info ============================
+FAILED ../tests/test_security.py::test_xmlattr_rejects_parser_state_changing_key[\t]
+FAILED ../tests/test_security.py::test_xmlattr_rejects_parser_state_changing_key[\n]
+FAILED ../tests/test_security.py::test_xmlattr_rejects_parser_state_changing_key[\x0c]
+FAILED ../tests/test_security.py::test_xmlattr_rejects_parser_state_changing_key[\r]
+FAILED ../tests/test_security.py::test_xmlattr_rejects_parser_state_changing_key[\x0b]
+FAILED ../tests/test_security.py::test_xmlattr_rejects_parser_state_changing_key[ ]
+FAILED ../tests/test_security.py::test_xmlattr_rejects_parser_state_changing_key[/]
+FAILED ../tests/test_security.py::test_xmlattr_rejects_parser_state_changing_key[>]
+FAILED ../tests/test_security.py::test_xmlattr_rejects_parser_state_changing_key[=]
+FAILED ../tests/test_security.py::test_immutable_sandbox_blocks_sequence_clear_and_pop
+FAILED ../tests/test_security.py::test_sandbox_blocks_format_reference_passed_to_filter
+FAILED ../tests/test_security.py::test_sandbox_blocks_format_map_reference_passed_to_filter
+FAILED ../tests/test_security.py::test_curly_template_name_does_not_break_undefined_error
+FAILED ../tests/test_security.py::test_template_name_cannot_execute_python - ...
+14 failed, 8 passed in 0.82s

@@ -1,0 +1,29 @@
+schema_version = "1.4"
+
+[task]
+name = "northwind/jinja-312-security-backport"
+description = "Backport the security fixes for Jinja 3.1.2: sandbox format handling, attr filter environment lookup, immutable list mutation, xmlattr key validation, and template-name brace escaping in generated code."
+keywords = ["python", "security", "jinja2", "sandbox", "backport", "template-engine"]
+authors = [{ name = "Northwind" }]
+
+[metadata]
+author_name = "Northwind"
+difficulty = "hard"
+category = "security"
+tags = ["python", "security", "jinja2", "sandbox", "cve-backport", "code-review"]
+expert_time_estimate_min = 180
+junior_time_estimate_min = 480
+estimated_duration_sec = 10800
+
+[verifier]
+timeout_sec = 600.0
+
+[agent]
+timeout_sec = 3600.0
+
+[environment]
+build_timeout_sec = 600.0
+cpus = 2
+memory_mb = 2048
+storage_mb = 5120
+network_mode = "no-network"

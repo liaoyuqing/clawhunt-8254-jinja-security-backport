@@ -1,0 +1,6 @@
+Base image: python:3.11.9-slim-bookworm@sha256:8fb099199b9f2d70342674bd9dbccd3ed03a258f26bbd1d556822c6dfc60c317
+Task image: clawhunt-8254-jinja:v2
+Task image id: sha256:d76d02d18422542b052f8414a43762865c23cbe288dd29170bc203e99297fb41
+Built from task/environment (app/ + Dockerfile + requirements-test.txt); build command: docker build -t clawhunt-8254-jinja:v2 task/environment
+Runtime: Python 3.11.9, MarkupSafe 2.1.5, pytest 7.1.2, flake8 6.1.0, all dependencies pinned in requirements-test.txt.
+Network: task.toml environment.network_mode = no-network; tests and grader make no network calls.

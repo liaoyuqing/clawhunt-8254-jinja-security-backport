@@ -1,0 +1,5 @@
+app/**/__pycache__
+app/**/.pytest_cache
+app/**/.mypy_cache
+app/**/*.pyc
+app/**/*.pyo

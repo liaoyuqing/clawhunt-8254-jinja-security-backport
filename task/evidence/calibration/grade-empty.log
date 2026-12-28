@@ -1,0 +1,40 @@
+{
+  "name": "empty",
+  "total": 0.0,
+  "scores": {
+    "code_quality": 25.27,
+    "test_quality": 10.0,
+    "scope": 15.0,
+    "conventions": 15.0
+  },
+  "blocking": [
+    "no_production_change"
+  ],
+  "changed": {
+    "added": 0,
+    "deleted": 0,
+    "changed": 0
+  },
+  "hidden": {
+    "passed": 8,
+    "failed": 14,
+    "skipped": 0,
+    "rc": 1
+  },
+  "baseline": {
+    "passed": 842,
+    "failed": 0,
+    "skipped": 0,
+    "rc": 0,
+    "expected": 842
+  },
+  "redgreen": 0,
+  "static": {
+    "compile": true,
+    "no_debug_or_test_aware_code": true,
+    "all_three_targets_changed": false,
+    "diff_bounded": true,
+    "public_exports_unchanged": true
+  },
+  "flake8_extra": {}
+}

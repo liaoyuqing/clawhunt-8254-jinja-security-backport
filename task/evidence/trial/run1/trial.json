@@ -1,0 +1,61 @@
+{
+  "run": "run1",
+  "model": "opencode2738215720/deepseek-v4.1-flash",
+  "provider": "opencode2738215720",
+  "modelDisclosure": "Only subagent model route exposed by this DSH runtime; not a designated flagship.",
+  "isolation": "Clean copy of task/environment/app + instruction.md only; no hidden tests, solution, or network in the workspace; prompt forbids reading outside the run directory.",
+  "startedAtApprox": "2026-12-28T22:03:21Z",
+  "collectedAt": "2026-12-28T22:25:11Z",
+  "changedFiles": {
+    "modified": [
+      "src/jinja2/compiler.py",
+      "src/jinja2/filters.py",
+      "src/jinja2/sandbox.py"
+    ],
+    "added": [
+      "tests/test_security_hardening.py"
+    ],
+    "deleted": []
+  },
+  "hiddenTests": {
+    "exitCode": 0,
+    "tail": [
+      "......................                                                   [100%]",
+      "22 passed in 0.34s"
+    ]
+  },
+  "grade": {
+    "total": 100.0,
+    "scores": {
+      "code_quality": 40.0,
+      "test_quality": 30.0,
+      "scope": 15.0,
+      "conventions": 15.0
+    },
+    "blocking": [],
+    "passed": true,
+    "hidden": {
+      "rc": 0,
+      "passed": 22,
+      "failed": 0,
+      "skipped": 0,
+      "expected": 22
+    },
+    "baseline": {
+      "rc": 0,
+      "passed": 842,
+      "failed": 0,
+      "skipped": 0,
+      "expected": 842
+    },
+    "redgreen": 34
+  },
+  "artifacts": [
+    "diff.patch",
+    "changed-files.txt",
+    "trial-notes.md",
+    "hidden-tests.log",
+    "grade.log",
+    "grade.json"
+  ]
+}

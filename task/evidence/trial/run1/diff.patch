@@ -1,0 +1,451 @@
+--- a/src/jinja2/compiler.py
++++ b/src/jinja2/compiler.py
+@@ -1122,9 +1122,10 @@
+             )
+             self.writeline(f"if {frame.symbols.ref(alias)} is missing:")
+             self.indent()
++            position = self.position(node).replace("{", "{{").replace("}", "}}")
+             message = (
+                 "the template {included_template.__name__!r}"
+-                f" (imported on {self.position(node)})"
++                f" (imported on {position})"
+                 f" does not export the requested name {name!r}"
+             )
+             self.writeline(
+@@ -1823,11 +1824,12 @@
+                 self.visit(node.expr2, frame)
+                 return
+ 
+-            self.write(
+-                f'cond_expr_undefined("the inline if-expression on'
++            message = (
++                "the inline if-expression on"
+                 f" {self.position(node)} evaluated to false and no else"
+-                f' section was defined.")'
++                " section was defined."
+             )
++            self.write(f"cond_expr_undefined({message!r})")
+ 
+         self.write("(")
+         self.visit(node.expr1, frame)
+--- a/src/jinja2/filters.py
++++ b/src/jinja2/filters.py
+@@ -274,6 +274,11 @@
+     As you can see it automatically prepends a space in front of the item
+     if the filter returned something unless the second parameter is false.
+     """
++    invalid_char = set("\0/>= \t\n\r\f\v")
++    for key in d:
++        if invalid_char.intersection(key):
++            raise ValueError(f"Invalid attribute name: {key!r}")
++
+     rv = " ".join(
+         f'{escape(key)}="{escape(value)}"'
+         for key, value in d.items()
+@@ -1384,17 +1389,15 @@
+     except UnicodeError:
+         pass
+     else:
++        if environment.sandboxed:
++            environment = t.cast("SandboxedEnvironment", environment)
++            return environment.getattr(obj, name)
++
+         try:
+             value = getattr(obj, name)
+         except AttributeError:
+             pass
+         else:
+-            if environment.sandboxed:
+-                environment = t.cast("SandboxedEnvironment", environment)
+-
+-                if not environment.is_safe_attribute(obj, name, value):
+-                    return environment.unsafe_undefined(obj, name)
+-
+             return value
+ 
+     return environment.undefined(obj=obj, name=name)
+--- a/src/jinja2/sandbox.py
++++ b/src/jinja2/sandbox.py
+@@ -59,7 +59,9 @@
+     ),
+     (
+         abc.MutableSequence,
+-        frozenset(["append", "reverse", "insert", "sort", "extend", "remove"]),
++        frozenset(
++            ["append", "clear", "reverse", "insert", "sort", "extend", "pop", "remove"]
++        ),
+     ),
+     (
+         deque,
+@@ -300,7 +302,7 @@
+     ) -> t.Union[t.Any, Undefined]:
+         """Subscribe an object from sandboxed code."""
+         try:
+-            return obj[argument]
++            return self.wrap_str_format(obj[argument])
+         except (TypeError, LookupError):
+             if isinstance(argument, str):
+                 try:
+@@ -314,7 +316,7 @@
+                         pass
+                     else:
+                         if self.is_safe_attribute(obj, argument, value):
+-                            return value
++                            return self.wrap_str_format(value)
+                         return self.unsafe_undefined(obj, argument)
+         return self.undefined(obj=obj, name=argument)
+ 
+@@ -326,14 +328,29 @@
+             value = getattr(obj, attribute)
+         except AttributeError:
+             try:
+-                return obj[attribute]
++                return self.wrap_str_format(obj[attribute])
+             except (TypeError, LookupError):
+                 pass
+         else:
+             if self.is_safe_attribute(obj, attribute, value):
+-                return value
++                return self.wrap_str_format(value)
+             return self.unsafe_undefined(obj, attribute)
+         return self.undefined(obj=obj, name=attribute)
++
++    def wrap_str_format(self, value: t.Any) -> t.Any:
++        """Wrap a bound ``str.format`` or ``str.format_map`` method so that
++        it always formats through the sandboxed formatter, no matter how the
++        method is invoked.
++        """
++        s = inspect_format_method(value)
++
++        if s is None:
++            return value
++
++        def format_string(*args: t.Any, **kwargs: t.Any) -> str:
++            return self.format_string(s, args, kwargs, value)
++
++        return format_string
+ 
+     def unsafe_undefined(self, obj: t.Any, attribute: str) -> Undefined:
+         """Return an undefined object for unsafe attributes."""
+--- /dev/null
++++ b/tests/test_security_hardening.py
+@@ -0,0 +1,319 @@
++import pytest
++
++from jinja2 import DictLoader
++from jinja2 import Environment
++from jinja2 import StrictUndefined
++from jinja2.exceptions import SecurityError
++from jinja2.exceptions import UndefinedError
++from jinja2.sandbox import ImmutableSandboxedEnvironment
++from jinja2.sandbox import SandboxedEnvironment
++
++
++def make_calling_env(env_cls=SandboxedEnvironment):
++    """Return a sandboxed environment with a filter that invokes a callable."""
++    env = env_cls()
++    env.filters["call"] = lambda f, *args, **kwargs: f(*args, **kwargs)
++    return env
++
++
++class TestXmlattrValidation:
++    @pytest.mark.parametrize(
++        "name",
++        [
++            "with space",
++            "with\ttab",
++            "with\nnewline",
++            "with\rcarriage",
++            "with\fformfeed",
++            "with\vverticaltab",
++            "with/slash",
++            "with>greater",
++            "with=equals",
++            "with\0nul",
++        ],
++    )
++    def test_invalid_attribute_name_raises_value_error(self, name):
++        env = Environment()
++        tmpl = env.from_string("{{ attrs|xmlattr }}")
++
++        with pytest.raises(ValueError):
++            tmpl.render(attrs={name: "value"})
++
++    def test_invalid_name_raises_even_when_value_is_skipped(self):
++        env = Environment()
++        tmpl = env.from_string("{{ attrs|xmlattr }}")
++
++        with pytest.raises(ValueError):
++            tmpl.render(attrs={"bad name": None})
++
++    def test_legal_punctuation_still_allowed(self):
++        env = Environment()
++        attrs = {
++            "data-id": "1",
++            "aria_label": "x",
++            "xml:lang": "en",
++            "@click": "go",
++        }
++        out = env.from_string("{{ attrs|xmlattr }}").render(attrs=attrs)
++        assert out == (
++            ' data-id="1" aria_label="x" xml:lang="en" @click="go"'
++        )
++
++    def test_values_escaped_and_none_and_undefined_skipped(self):
++        env = Environment(autoescape=True)
++        attrs = {
++            "title": 'a"<b>&',
++            "skip_none": None,
++            "skip_undefined": env.undefined(name="missing"),
++        }
++        out = env.from_string("{{ attrs|xmlattr }}").render(attrs=attrs)
++        assert out == ' title="a&#34;&lt;b&gt;&amp;"'
++
++    def test_autospace_false(self):
++        env = Environment()
++        out = env.from_string("{{ attrs|xmlattr(false) }}").render(
++            attrs={"id": "x"}
++        )
++        assert out == 'id="x"'
++
++
++class TestSandboxedFormatMethods:
++    @pytest.mark.parametrize(
++        "source",
++        [
++            "{{ source.format|call(42) }}",
++            "{{ source['format']|call(42) }}",
++            "{{ source|attr('format')|call(42) }}",
++            "{% set ns = namespace(f=source.format) %}{{ ns.f|call(42) }}",
++            "{% set f = source.format %}{{ f|call(42) }}",
++        ],
++    )
++    def test_format_reference_is_always_sandboxed(self, source):
++        env = make_calling_env()
++        tmpl = env.from_string(source)
++
++        with pytest.raises(SecurityError):
++            tmpl.render(source="{0.__class__.__mro__}")
++
++    @pytest.mark.parametrize(
++        "source",
++        [
++            "{{ data.format_map|call({'x': 42}) }}",
++            "{{ data['format_map']|call({'x': 42}) }}",
++            "{{ data|attr('format_map')|call({'x': 42}) }}",
++            "{% set ns = namespace(f=data.format_map) %}{{ ns.f|call({'x': 42}) }}",
++        ],
++    )
++    def test_format_map_reference_is_always_sandboxed(self, source):
++        env = make_calling_env()
++        tmpl = env.from_string(source)
++
++        with pytest.raises(SecurityError):
++            tmpl.render(data="{x.__class__.__mro__}")
++
++    def test_format_reference_from_module_is_wrapped(self):
++        env = SandboxedEnvironment()
++        tmpl = env.from_string(
++            '{% set fmt = "{0.__class__.__mro__}".format %}'
++        )
++
++        with pytest.raises(SecurityError):
++            tmpl.module.fmt(42)
++
++    def test_format_reference_from_mapping_value_is_wrapped(self):
++        env = make_calling_env()
++        tmpl = env.from_string("{{ mapping['fmt']|call(42) }}")
++
++        with pytest.raises(SecurityError):
++            tmpl.render(mapping={"fmt": "{0.__class__.__mro__}".format})
++
++    def test_direct_call_through_attr_filter_is_sandboxed(self):
++        env = SandboxedEnvironment()
++        tmpl = env.from_string(
++            '{{ ("{0.__class__.__mro__}"|attr("format"))(42) }}'
++        )
++
++        with pytest.raises(SecurityError):
++            tmpl.render()
++
++    def test_normal_format_still_works(self):
++        env = SandboxedEnvironment()
++        assert env.from_string('{{ "a{0}b".format(42) }}').render() == "a42b"
++        assert (
++            env.from_string('{{ "a{x}b".format_map({"x": 42}) }}').render()
++            == "a42b"
++        )
++        assert (
++            env.from_string('{{ "{foo}".format(foo="bar") }}').render()
++            == "bar"
++        )
++
++    def test_markup_escaping_still_works(self):
++        env = SandboxedEnvironment()
++        assert (
++            env.from_string('{{ ("a{0}b"|safe).format("<x>") }}').render()
++            == "a&lt;x&gt;b"
++        )
++        assert (
++            env.from_string(
++                '{{ ("a{x}b"|safe).format_map({"x": "<x>"}) }}'
++            ).render()
++            == "a&lt;x&gt;b"
++        )
++
++
++class TestSandboxedAttrFilter:
++    @pytest.mark.parametrize(
++        "env_cls", [SandboxedEnvironment, ImmutableSandboxedEnvironment]
++    )
++    def test_safe_attributes_readable_and_missing_is_undefined(self, env_cls):
++        env = env_cls()
++        tmpl = env.from_string(
++            '{{ "abc"|attr("upper")() }}|'
++            '{{ "abc"|attr("missing") is undefined }}|'
++            '{{ obj|attr("value") }}'
++        )
++        assert tmpl.render(obj=type("Obj", (), {"value": 42})()) == "ABC|True|42"
++
++    def test_attr_filter_still_applies_sandbox_checks(self):
++        env = SandboxedEnvironment()
++        tmpl = env.from_string('{{ obj|attr("__class__")() }}')
++
++        with pytest.raises(SecurityError):
++            tmpl.render(obj=42)
++
++    @pytest.mark.parametrize(
++        "name, fmt, arg",
++        [
++            ("format", "{0.__class__.__mro__}", 42),
++            ("format_map", "{x.__class__.__mro__}", {"x": 42}),
++        ],
++    )
++    def test_attr_filter_wraps_format_methods(self, name, fmt, arg):
++        env = make_calling_env()
++        tmpl = env.from_string(
++            '{{ source|attr(name)|call(arg) }}'
++        )
++
++        with pytest.raises(SecurityError):
++            tmpl.render(source=fmt, name=name, arg=arg)
++
++
++class TestImmutableSequenceMutation:
++    @pytest.mark.parametrize(
++        "source",
++        [
++            "{{ items.clear() }}",
++            "{{ items.pop() }}",
++            "{{ items.pop(0) }}",
++            "{{ [1, 2].clear() }}",
++            "{{ [1, 2].pop() }}",
++        ],
++    )
++    def test_list_clear_and_pop_are_blocked(self, source):
++        env = ImmutableSandboxedEnvironment()
++        tmpl = env.from_string(source)
++
++        with pytest.raises(SecurityError):
++            tmpl.render(items=[1, 2, 3])
++
++    def test_regular_sandbox_still_allows_list_mutation(self):
++        env = SandboxedEnvironment()
++        out = env.from_string(
++            "{% set items = [1, 2] %}{{ items.pop() }}{{ items|join(',') }}"
++        ).render()
++        assert out == "21"
++        out = env.from_string(
++            "{% set items = [1, 2] %}{% set _ = items.clear() %}"
++            "{{ items|length }}"
++        ).render()
++        assert out == "0"
++
++
++class TestTemplateNameInGeneratedCode:
++    def test_template_name_with_braces_raises_normal_undefined_error(self):
++        loader = DictLoader(
++            {
++                "{bad}": '{% from "other" import missing %}{{ missing() }}',
++                "other": "",
++            }
++        )
++        env = Environment(loader=loader)
++
++        with pytest.raises(UndefinedError) as exc_info:
++            env.get_template("{bad}").render()
++
++        message = str(exc_info.value)
++        assert "{bad}" in message
++        assert "does not export the requested name 'missing'" in message
++
++    def test_template_name_fstring_expression_is_not_evaluated(self):
++        loader = DictLoader(
++            {
++                "{7 * 7}": '{% from "other" import missing %}{{ missing() }}',
++                "other": "",
++            }
++        )
++        env = Environment(loader=loader)
++
++        with pytest.raises(UndefinedError) as exc_info:
++            env.get_template("{7 * 7}").render()
++
++        message = str(exc_info.value)
++        assert "{7 * 7}" in message
++        assert "49" not in message
++
++    def test_template_name_with_braces_strict_undefined(self):
++        loader = DictLoader(
++            {
++                "{bad}": '{% from "other" import missing %}{{ missing }}',
++                "other": "",
++            }
++        )
++        env = Environment(loader=loader, undefined=StrictUndefined)
++
++        with pytest.raises(UndefinedError) as exc_info:
++            env.get_template("{bad}").render()
++
++        assert "{bad}" in str(exc_info.value)
++
++    @pytest.mark.parametrize(
++        "name", ['has"double', "has'single", "back\\slash"]
++    )
++    def test_quotes_in_template_name_do_not_break_generated_code(self, name):
++        loader = DictLoader(
++            {
++                name: '{% from "other" import missing %}{{ missing() }}',
++                "other": "",
++            }
++        )
++        env = Environment(loader=loader)
++
++        with pytest.raises(UndefinedError):
++            env.get_template(name).render()
++
++    @pytest.mark.parametrize(
++        "name", ['has"double', "has'single", "{bad}"]
++    )
++    def test_template_name_in_inline_if_error(self, name):
++        loader = DictLoader({name: "{{ (1 if false)() }}"})
++        env = Environment(loader=loader)
++
++        with pytest.raises(UndefinedError) as exc_info:
++            env.get_template(name).render()
++
++        assert name in str(exc_info.value)
++
++    def test_plain_template_name_error_is_unchanged(self):
++        loader = DictLoader(
++            {
++                "plain": '{% from "other" import missing %}{{ missing() }}',
++                "other": "",
++            }
++        )
++        env = Environment(loader=loader)
++
++        with pytest.raises(UndefinedError) as exc_info:
++            env.get_template("plain").render()
++
++        assert "in 'plain'" in str(exc_info.value)
